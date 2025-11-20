@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Daily Exercise Tracker — Simple List (Glass)</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg-1:#061523; --bg-2:#04121c;
+      --card: rgba(255,255,255,0.06);
+      --muted: #9fb3c8;
+      --accent-1: rgba(62,227,155,0.95);
+      --accent-2: rgba(74,208,255,0.95);
+      --glass-border: rgba(255,255,255,0.08);
+    }
+    *{box-sizing:border-box;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial}
+    html,body{height:100%;margin:0;background:radial-gradient(800px 400px at 10% 10%, rgba(10,40,32,0.35), transparent), linear-gradient(180deg,var(--bg-1),var(--bg-2));color:#eaf6f8}
+    .container{max-width:980px;margin:28px auto;padding:18px}
+
+    /* header */
+    .header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    h1{margin:0;font-size:20px}
+    .muted{color:var(--muted)}
+
+    /* layout */
+    .layout{display:flex;gap:18px;margin-top:18px}
+
+    /* Glass card for list */
+    .glass{border-radius:14px;padding:12px;background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));border:1px solid var(--glass-border);backdrop-filter: blur(10px) saturate(120%);box-shadow:0 10px 30px rgba(2,8,23,0.6)}
+
+    .list{width:320px}
+    .item{padding:12px;border-radius:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;margin-bottom:8px;transition:transform .14s,box-shadow .14s,background .14s}
+    .item:hover{transform:translateY(-6px);box-shadow:0 12px 30px rgba(2,8,23,0.6)}
+    .item.active{background:linear-gradient(90deg, rgba(62,227,155,0.08), rgba(74,208,255,0.03));border:1px solid rgba(66,220,170,0.12)}
+    .item .name{font-weight:700}
+    .item .sub{font-size:13px;color:var(--muted)}
+
+    /* detail pane */
+    .detail{flex:1;border-radius:14px;padding:18px;min-height:320px}
+    .touch-area{height:240px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px dashed rgba(255,255,255,0.03);cursor:pointer}
+    .count{font-size:48px;font-weight:800}
+    .controls{display:flex;gap:8px;margin-top:12px}
+    .btn{padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:transparent;cursor:pointer}
+    .btn.primary{background:linear-gradient(90deg,var(--accent-1),var(--accent-2));color:#04231a;font-weight:700}
+
+    /* add modal */
+    .modal{position:fixed;inset:0;background:rgba(2,8,18,0.6);display:flex;align-items:center;justify-content:center}
+    .modal-card{width:92%;max-width:520px;background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));padding:18px;border-radius:12px;border:1px solid var(--glass-border);backdrop-filter:blur(10px)}
+    .form-row{display:flex;gap:8px;margin-top:10px}
+    .form-row input, .form-row select{flex:1;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+
+    .summary{margin-top:18px}
+    .summary-row{display:flex;justify-content:space-between;padding:8px;border-radius:8px;margin-bottom:8px;background:linear-gradient(180deg,rgba(255,255,255,0.01),transparent)}
+
+    @media (max-width:800px){.layout{flex-direction:column}.list{width:100%}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>Daily Exercise Tracker</h1>
+        <div class="muted">Tap an exercise to open — quick, clean and glassy.</div>
+      </div>
+
+      <div style="display:flex;gap:8px;align-items:center">
+        <button id="addExtra" class="btn">+ Add exercise</button>
+        <button id="finishBtn" class="btn primary">Finish exercise</button>
+      </div>
+    </div>
+
+    <div class="layout">
+      <div class="list glass" id="exerciseList">
+        <!-- list injected -->
+      </div>
+
+      <div class="detail glass" id="detailPane">
+        <!-- detail injected -->
+      </div>
+    </div>
+
+    <div style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px">
+      <button id="exportBtn" class="btn">Export JSON</button>
+      <button id="resetBtn" class="btn">Reset</button>
+    </div>
+  </div>
+
+  <!-- Add exercise modal -->
+  <div id="addModal" class="modal" style="display:none">
+    <div class="modal-card">
+      <h2 style="margin:0">Add exercise</h2>
+      <div class="form-row">
+        <input id="newName" placeholder="Exercise name (e.g. Jumping jacks)" />
+      </div>
+      <div class="form-row">
+        <select id="newType">
+          <option value="manual">Manual</option>
+          <option value="touch">Touch (tap)</option>
+          <option value="proximity">Proximity</option>
+          <option value="timer">Timer (plank)</option>
+        </select>
+        <input id="newGoal" type="number" placeholder="Goal (number)" />
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
+        <button id="cancelAdd" class="btn">Cancel</button>
+        <button id="createAdd" class="btn primary">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="reportModal" class="modal" style="display:none">
+    <div class="modal-card">
+      <h2 style="margin:0">Session Report</h2>
+      <div id="reportContent" style="margin-top:12px"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
+        <button id="closeReport" class="btn">Close</button>
+        <button id="downloadReport" class="btn primary">Download</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const defaultExercises = [
+      { id: 'pushups', name: 'Push-ups', type: 'touch', goalMin:100, goalMax:150, count:0 },
+      { id: 'squats', name: 'Squats', type: 'proximity', goal:50, count:0 },
+      { id: 'chinups', name: 'Chin-ups', type: 'touch-manual', goal:10, count:0 },
+      { id: 'plank', name: 'Plank', type: 'timer', goalMinSec:60, goalMaxSec:120, sessions:[] }
+    ];
+
+    const STORAGE_KEY = 'exercise_simple_list_v1';
+    let exercises = loadState();
+    let activeId = exercises[0]?.id || null;
+
+    const exerciseList = document.getElementById('exerciseList');
+    const detailPane = document.getElementById('detailPane');
+
+    function renderList(){
+      exerciseList.innerHTML = '';
+      exercises.forEach(ex=>{
+        const el = document.createElement('div'); el.className='item'+(ex.id===activeId? ' active':'');
+        el.onclick = ()=>{ activeId = ex.id; renderList(); renderDetail(); };
+        el.innerHTML = `<div><div class='name'>${ex.name}</div><div class='sub'>${ex.type==='timer'? ((ex.sessions||[]).length+' sessions') : (ex.count||0)+' reps'}</div></div><div class='muted'>Goal: ${ex.goal||ex.goalMin||ex.goalMinSec||'—'}</div>`;
+        exerciseList.appendChild(el);
+      });
+      // add small hint at bottom
+      const hint = document.createElement('div'); hint.className='muted'; hint.style.marginTop='8px'; hint.textContent='Tip: Use + Add exercise to create custom entries.'; exerciseList.appendChild(hint);
+    }
+
+    function renderDetail(){
+      const ex = exercises.find(x=>x.id===activeId);
+      if(!ex){ detailPane.innerHTML = '<div class="muted">Select an exercise from the list or add a new one.</div>'; return; }
+      if(ex.type==='touch') renderTouch(ex);
+      else if(ex.type==='touch-manual') renderTouchManual(ex);
+      else if(ex.type==='proximity') renderProximity(ex);
+      else if(ex.type==='timer') renderTimer(ex);
+      else renderManual(ex);
+    }
+
+    function renderTouch(ex){
+      detailPane.innerHTML = `
+        <div style='display:flex;justify-content:space-between;align-items:center'>
+          <div>
+            <div style='font-weight:800;font-size:18px'>${ex.name}</div>
+            <div class='muted'>Tap the area below — each tap = 1 rep</div>
+          </div>
+          <div style='text-align:right'><div class='muted'>Goal</div><div style='font-weight:700'>${ex.goalMin||ex.goal||'—'}</div></div>
+        </div>
+
+        <div class='touch-area' id='touchArea'>
+          <div class='count'> <span id='touchCount'>${ex.count||0}</span> </div>
+        </div>
+
+        <div class='controls'>
+          <button id='decBtn' class='btn'>-1</button>
+          <input id='manualNum' type='number' placeholder='n' style='padding:8px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.04)' />
+          <button id='addManual' class='btn'>Add</button>
+        </div>
+
+        <div class='summary'>
+          <div class='muted'>Session quick view</div>
+          <div class='summary-row'><div>Reps</div><div id='sumReps'>${ex.count||0}</div></div>
+        </div>
+      `;
+      document.getElementById('touchArea').addEventListener('click', ()=>{ ex.count=(ex.count||0)+1; document.getElementById('touchCount').textContent=ex.count; save(); renderList(); renderDetail(); });
+      document.getElementById('decBtn').onclick = ()=>{ ex.count=Math.max(0,(ex.count||0)-1); document.getElementById('touchCount').textContent=ex.count; save(); renderList(); renderDetail(); };
+      document.getElementById('addManual').onclick = ()=>{ const n=Number(document.getElementById('manualNum').value)||0; ex.count=(ex.count||0)+n; document.getElementById('touchCount').textContent=ex.count; save(); renderList(); renderDetail(); };
+    }
+
+    function renderTouchManual(ex){
+      detailPane.innerHTML = `
+        <div style='display:flex;justify-content:space-between;align-items:center'>
+          <div>
+            <div style='font-weight:800;font-size:18px'>${ex.name}</div>
+            <div class='muted'>Tap + manual add</div>
+          </div>
+          <div style='text-align:right'><div class='muted'>Goal</div><div style='font-weight:700'>${ex.goal||'—'}</div></div>
+        </div>
+        <div style='margin-top:16px;display:flex;gap:12px;align-items:center'>
+          <button id='tapBtn' class='btn primary'>+1</button>
+          <div class='count' id='countVal'>${ex.count||0}</div>
+        </div>
+        <div class='controls' style='margin-top:12px'>
+          <input id='manualAdd' type='number' placeholder='add n' style='padding:8px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.04)' />
+          <button id='doManual' class='btn'>Add</button>
+        </div>
+      `;
+      document.getElementById('tapBtn').onclick = ()=>{ ex.count=(ex.count||0)+1; document.getElementById('countVal').textContent=ex.count; save(); renderList(); renderDetail(); };
+      document.getElementById('doManual').onclick = ()=>{ const n=Number(document.getElementById('manualAdd').value)||0; ex.count=(ex.count||0)+n; document.getElementById('countVal').textContent=ex.count; save(); renderList(); renderDetail(); };
+    }
+
+    function renderProximity(ex){
+      detailPane.innerHTML = `
+        <div style='display:flex;justify-content:space-between;align-items:center'>
+          <div>
+            <div style='font-weight:800;font-size:18px'>${ex.name}</div>
+            <div class='muted'>Proximity sensor (or manual)</div>
+          </div>
+          <div style='text-align:right'><div class='muted'>Goal</div><div style='font-weight:700'>${ex.goal||'—'}</div></div>
+        </div>
+        <div style='margin-top:16px;display:flex;gap:16px;align-items:center'>
+          <div class='count' id='proxCount'>${ex.count||0}</div>
+          <div style='flex:1'>
+            <div class='hint'>If supported, the browser will detect proximity. Use the test button below if not.</div>
+            <div class='controls' style='margin-top:8px'>
+              <button id='testSquat' class='btn primary'>Test rep</button>
+              <input id='manualSquatNum' type='number' placeholder='n' style='padding:8px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.04)' />
+              <button id='manualSquat' class='btn'>Add</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('testSquat').onclick = ()=>{ ex.count=(ex.count||0)+1; document.getElementById('proxCount').textContent=ex.count; save(); renderList(); renderDetail(); };
+      document.getElementById('manualSquat').onclick = ()=>{ const n=Number(document.getElementById('manualSquatNum').value)||0; ex.count=(ex.count||0)+n; document.getElementById('proxCount').textContent=ex.count; save(); renderList(); renderDetail(); };
+
+      // best-effort proximity hookup (non-blocking)
+      try{
+        if('ProximitySensor' in window){
+          const sensor = new ProximitySensor();
+          sensor.addEventListener('reading', ()=>{ if(sensor.distance!==undefined && sensor.distance<5){ ex.count=(ex.count||0)+1; document.getElementById('proxCount').textContent=ex.count; save(); renderList(); renderDetail(); } });
+          sensor.start();
+        } else if('ondeviceproximity' in window){
+          window.addEventListener('deviceproximity', (e)=>{ if(e.value<5){ ex.count=(ex.count||0)+1; document.getElementById('proxCount').textContent=ex.count; save(); renderList(); renderDetail(); } });
+        }
+      }catch(e){ console.warn('Proximity not available', e); }
+    }
+
+    function renderTimer(ex){
+      detailPane.innerHTML = `
+        <div style='display:flex;justify-content:space-between;align-items:center'>
+          <div>
+            <div style='font-weight:800;font-size:18px'>${ex.name}</div>
+            <div class='muted'>Plank timer — 3s countdown</div>
+          </div>
+          <div style='text-align:right'><div class='muted'>Sessions</div><div style='font-weight:700'>${ex.sessions? ex.sessions.length:0}</div></div>
+        </div>
+        <div style='margin-top:16px;display:flex;gap:12px;align-items:center'>
+          <button id='startTimer' class='btn primary'>Start</button>
+          <button id='stopTimer' class='btn'>Stop</button>
+          <div class='count' id='timerDisp'>0:00</div>
+        </div>
+        <div class='summary'>
+          <div class='muted'>Recorded total</div>
+          <div class='summary-row'><div>Total time</div><div id='totalTime'>${formatTime((ex.sessions||[]).reduce((s,i)=>s+(i.seconds||0),0))}</div></div>
+        </div>
+      `;
+      let timerInterval=null; let startTs=null; let running=false; const display=document.getElementById('timerDisp');
+      document.getElementById('startTimer').onclick = ()=>{
+        if(running) return; let c=3; display.textContent='Starting in '+c+'...'; const cd=setInterval(()=>{ c--; if(c<=0){ clearInterval(cd); startTs=Date.now(); running=true; timerInterval=setInterval(()=>{ display.textContent=formatTime(Math.floor((Date.now()-startTs)/1000)); },300); } else display.textContent='Starting in '+c+'...'; },1000);
+      };
+      document.getElementById('stopTimer').onclick = ()=>{ if(!running) return; running=false; clearInterval(timerInterval); const seconds=Math.max(1,Math.floor((Date.now()-startTs)/1000)); ex.sessions = ex.sessions||[]; ex.sessions.push({started:startTs,seconds}); save(); alert('Recorded '+formatTime(seconds)); renderList(); renderDetail(); };
+    }
+
+    function renderManual(ex){
+      detailPane.innerHTML = `
+        <div style='display:flex;justify-content:space-between;align-items:center'>
+          <div>
+            <div style='font-weight:800;font-size:18px'>${ex.name}</div>
+            <div class='muted'>Manual count</div>
+          </div>
+          <div style='text-align:right'><div class='muted'>Count</div><div style='font-weight:700'>${ex.count||0}</div></div>
+        </div>
+        <div style='margin-top:12px;display:flex;gap:8px;align-items:center'>
+          <input id='manualVal' type='number' value='${ex.count||0}' style='padding:8px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.04)' />
+          <button id='saveManual' class='btn primary'>Save</button>
+        </div>
+      `;
+      document.getElementById('saveManual').onclick = ()=>{ ex.count = Number(document.getElementById('manualVal').value)||0; save(); renderList(); renderDetail(); };
+    }
+
+    function finishSession(){
+      const reportEl = document.getElementById('reportContent');
+      reportEl.innerHTML = '';
+      exercises.forEach(ex=>{
+        const row = document.createElement('div'); row.style.marginBottom='8px';
+        const title = document.createElement('div'); title.style.fontWeight='700'; title.textContent = ex.name;
+        const detail = document.createElement('div');
+        if(ex.type==='timer'){
+          const secs = (ex.sessions||[]).reduce((s,i)=>s+(i.seconds||0),0);
+          detail.textContent = 'Total time: ' + formatTime(secs) + ' (' + ((ex.sessions||[]).length) + ' sessions)';
+        } else {
+          detail.textContent = 'Count: ' + (ex.count||0);
+        }
+        row.appendChild(title); row.appendChild(detail); reportEl.appendChild(row);
+      });
+      document.getElementById('reportModal').style.display = 'flex';
+
+      document.getElementById('downloadReport').onclick = ()=>{ const report = {createdAt:new Date().toISOString(),exercises}; const dataStr='data:text/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(report,null,2)); const a=document.createElement('a'); a.href=dataStr; a.download='exercise_report_'+Date.now()+'.json'; document.body.appendChild(a); a.click(); a.remove(); };
+    }
+
+    // add exercise flow
+    document.getElementById('addExtra').onclick = ()=>{ document.getElementById('addModal').style.display='flex'; document.getElementById('newName').focus(); };
+    document.getElementById('cancelAdd').onclick = ()=>{ document.getElementById('addModal').style.display='none'; };
+    document.getElementById('createAdd').onclick = ()=>{
+      const name = document.getElementById('newName').value.trim();
+      const type = document.getElementById('newType').value;
+      const goal = Number(document.getElementById('newGoal').value) || 0;
+      if(!name) return alert('Please enter a name');
+      const id = 'ex_' + Date.now();
+      const obj = { id, name, type, count: 0 };
+      if(type==='timer') obj.sessions = [];
+      if(goal) obj.goal = goal;
+      exercises.push(obj); save(); activeId = id; renderList(); renderDetail(); document.getElementById('addModal').style.display='none'; document.getElementById('newName').value=''; document.getElementById('newGoal').value='';
+    };
+
+    // storage
+    function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(exercises)); }
+    function loadState(){ try{ const raw=localStorage.getItem(STORAGE_KEY); if(raw) return JSON.parse(raw); }catch(e){ console.warn(e); } return JSON.parse(JSON.stringify(defaultExercises)); }
+    function formatTime(totalSec){ if(!totalSec) return '0:00'; const m=Math.floor(totalSec/60); const s=totalSec%60; return m+':'+(s<10?'0'+s:s); }
+
+    // init
+    renderList(); renderDetail();
+
+    document.getElementById('finishBtn').onclick = finishSession;
+    document.getElementById('closeReport').onclick = ()=>{ document.getElementById('reportModal').style.display='none'; };
+    document.getElementById('exportBtn').onclick = ()=>{ const dataStr='data:text/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(exercises,null,2)); const a=document.createElement('a'); a.href=dataStr; a.download='exercise_session_'+Date.now()+'.json'; document.body.appendChild(a); a.click(); a.remove(); };
+    document.getElementById('resetBtn').onclick = ()=>{ if(confirm('Reset session and clear counts?')){ exercises = JSON.parse(JSON.stringify(defaultExercises)); save(); renderList(); renderDetail(); } };
+
+  </script>
+</body>
+</html>
